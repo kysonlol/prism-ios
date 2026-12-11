@@ -62,7 +62,10 @@ However, i am working on something bigger in the meantime. Unrelated to Prism
 # Credits
 
 [nyxolz](https://github.com/nyxolz) - for just being nyxolz
+
 [upio](https://github.com/upio) - stupid dumper
+
+claude, chatgpt and deepseek - for help
 
 Join the [Discord](https://discord.gg/prismmacos).
 
