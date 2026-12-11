@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Server Explorer</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --bg-0: #f2f2f7;
+      --bg-1: #fff;
+      --bg-2: rgba(120,120,128,.12);
+      --bg-3: rgba(120,120,128,.2);
+      --text-1: #000;
+      --text-2: rgba(60,60,67,.6);
+      --accent: #007aff;
+      --accent-dim: rgba(0,122,255,.12);
+      --red: #ff3b30;
+      --radius: 16px;
+      --separator: rgba(60,60,67,.22);
+      --surface-edge: rgba(60,60,67,.09);
+      --surface-shadow: 0 2px 8px rgba(0,0,0,.04);
+      --columns: minmax(0,1.8fr) 96px minmax(0,1.3fr) 12px;
+      --font: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", system-ui, sans-serif;
+      --font-mono: ui-monospace, "SF Mono", SFMono-Regular, Menlo, monospace;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg-0: #000;
+        --bg-1: #1c1c1e;
+        --bg-2: rgba(120,120,128,.24);
+        --bg-3: rgba(120,120,128,.36);
+        --text-1: #fff;
+        --text-2: rgba(235,235,245,.6);
+        --accent: #0a84ff;
+        --accent-dim: rgba(10,132,255,.2);
+        --red: #ff453a;
+        --separator: rgba(235,235,245,.18);
+        --surface-edge: rgba(235,235,245,.1);
+        --surface-shadow: 0 2px 8px rgba(0,0,0,.16);
+      }
+    }
+
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      width: 100%; height: 100%;
+      overflow: hidden;
+      background: var(--bg-0);
+      color: var(--text-1);
+      font-family: var(--font);
+      font-size: 15px;
+      line-height: 1.33;
+      letter-spacing: -.01em;
+      -webkit-font-smoothing: antialiased;
+      -webkit-text-size-adjust: 100%;
+      text-size-adjust: 100%;
+    }
+    ::selection { background: var(--accent-dim); }
+
+
+    body { overflow-y: auto; }
+
+    .app {
+      height: 100%;
+      min-height: 360px;
+      display: flex;
+      flex-direction: column;
+      padding: 16px 20px 12px;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding-bottom: 12px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .heading { min-width: 0; }
+    .heading h1 {
+      font-size: clamp(26px, 6vw, 34px);
+      font-weight: 700;
+      line-height: 1.1;
+      letter-spacing: -.85px;
+      margin-bottom: 4px;
+    }
+    .place-id {
+      min-width: 0;
+      overflow-wrap: anywhere;
+      font-size: 13px;
+      color: var(--text-2);
+    }
+
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex: 0 0 auto;
+    }
+
+    .sort-wrap {
+      position: relative;
+      display: flex;
+      align-items: center;
+    }
+    .sort-select {
+      appearance: none;
+      -webkit-appearance: none;
+      min-height: 40px;
+      padding: 7px 30px 7px 12px;
+      border: 0;
+      border-radius: 999px;
+      background: var(--accent-dim);
+      color: var(--accent);
+      font: 500 14px var(--font);
+      cursor: pointer;
+      outline: none;
+    }
+    .sort-chevron {
+      pointer-events: none;
+      position: absolute;
+      right: 8px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 12px;
+      height: 12px;
+      color: var(--accent);
+    }
+
+    .icon-btn {
+      width: 40px;
+      height: 40px;
+      display: grid;
+      place-items: center;
+      padding: 0;
+      border: 0;
+      border-radius: 50%;
+      background: var(--bg-2);
+      color: var(--accent);
+      cursor: pointer;
+      transition: background .15s ease, opacity .15s ease;
+    }
+    .icon-btn:hover:not(:disabled) { background: var(--bg-3); }
+    .icon-btn:active:not(:disabled) { opacity: .5; }
+    .icon-btn:disabled { opacity: .35; cursor: default; }
+    .icon-btn svg { width: 14px; height: 14px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+
+    .summary {
+      font-size: 13px;
+      color: var(--text-2);
+      margin-bottom: 12px;
+      padding: 10px 14px;
+      border-radius: var(--radius);
+      background: var(--bg-1);
+      box-shadow: inset 0 0 0 .5px var(--surface-edge), var(--surface-shadow);
+    }
+
+    .col-heads {
+      display: grid;
+      grid-template-columns: var(--columns);
+      gap: 12px;
+      padding: 0 16px 8px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: .035em;
+      text-transform: uppercase;
+      color: var(--text-2);
+    }
+
+    .list {
+      flex: 1;
+      min-height: 120px;
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      scrollbar-width: none;
+      padding-bottom: 6px;
+    }
+    .list::-webkit-scrollbar { display: none; }
+
+    .server {
+      display: grid;
+      grid-template-columns: var(--columns);
+      position: relative;
+      align-items: center;
+      gap: 12px;
+      min-height: 50px;
+      padding: 8px 16px;
+      background: var(--bg-1);
+      cursor: pointer;
+      transition: background .15s ease;
+    }
+    .server:first-child { border-start-start-radius: var(--radius); border-start-end-radius: var(--radius); }
+    .server:last-child { border-end-start-radius: var(--radius); border-end-end-radius: var(--radius); }
+    .server + .server::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto 56px;
+      height: .5px;
+      background: var(--separator);
+    }
+    .server:not(.full, .current, .busy)::after {
+      content: '';
+      grid-column: -2;
+      justify-self: center;
+      width: 7px;
+      height: 7px;
+      border: solid var(--text-2);
+      border-width: 1.5px 1.5px 0 0;
+      transform: rotate(45deg);
+    }
+    .server:not(.full, .current, .busy):is(:hover, :active) {
+      background: linear-gradient(var(--bg-2), var(--bg-2)), var(--bg-1);
+    }
+    .server.full { cursor: default; }
+    .server.full:not(.current) .player-count { color: var(--text-2); }
+    .server.current { background: linear-gradient(var(--accent-dim), var(--accent-dim)), var(--bg-1); cursor: default; }
+    .server.current .player-count { color: var(--accent); }
+    .server.busy { cursor: progress; }
+    .server:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+    .players {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+    }
+    .players svg { width: 30px; height: 30px; flex: 0 0 30px; padding: 6px; border-radius: 8px; background: var(--accent-dim); color: var(--accent); fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+    .player-count { font-size: 16px; font-weight: 600; font-variant-numeric: tabular-nums; }
+    .player-max { color: var(--text-2); font-size: 12px; font-variant-numeric: tabular-nums; }
+
+    .ping {
+      font-size: 12px;
+      font-variant-numeric: tabular-nums;
+      color: var(--text-2);
+    }
+
+    .job-id {
+      min-width: 0;
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--text-2);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .state {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      min-height: 160px;
+      height: 100%;
+      text-align: center;
+      padding: 24px;
+      color: var(--text-2);
+      font-size: 13px;
+    }
+    .state.error { color: var(--red); }
+    .state button {
+      margin-top: 8px;
+      min-height: 32px;
+      padding: 5px 14px;
+      border: 0;
+      border-radius: 999px;
+      background: var(--accent-dim);
+      color: var(--accent);
+      font: 14px var(--font);
+      cursor: pointer;
+      transition: opacity .15s ease;
+    }
+    .state button:active { opacity: .45; }
+    :is(.icon-btn, .sort-select, .state button):focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+
+    .spinner {
+      width: 16px;
+      height: 16px;
+      border: 2px solid var(--bg-3);
+      border-top-color: var(--accent);
+      border-radius: 50%;
+      animation: spin .7s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (max-width: 680px) {
+      :root { --columns: minmax(0,1fr) 72px 12px; }
+      .app { padding: 16px 14px 12px; }
+      .col-heads,
+      .server { gap: 8px; }
+      .col-heads > :last-child,
+      .server > .job-id { display: none; }
+    }
+    @media (max-height: 360px) {
+      .app { padding-top: 10px; }
+      header { padding-bottom: 8px; }
+      .heading h1 { font-size: 24px; }
+      .summary { padding-block: 7px; margin-bottom: 8px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { transition: none !important; animation: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="app">
+    <header>
+      <div class="heading">
+        <h1>Server Explorer</h1>
+        <div class="place-id" id="placeLabel">finding game...</div>
+      </div>
+      <div class="controls">
+        <div class="sort-wrap window-action">
+          <select class="sort-select" id="sortOrder" aria-label="sort servers">
+            <option value="asc">fewest players first</option>
+            <option value="desc">most players first</option>
+          </select>
+          <svg class="sort-chevron" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M2.5 4.5L6 8l3.5-3.5"/>
+          </svg>
+        </div>
+        <button class="icon-btn window-action" id="refreshButton" title="refresh" aria-label="refresh servers" onclick="refreshServers()">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 7v5h-5M4 17v-5h5"/>
+            <path d="M5.7 9A7 7 0 0 1 18 6l2 6M4 12l2 6a7 7 0 0 0 12.3-3"/>
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <div class="summary" id="summaryText">loading servers</div>
+
+    <div class="col-heads">
+      <span>players</span>
+      <span>ping</span>
+      <span>server id</span>
+    </div>
+
+    <section class="list" id="serverList" aria-live="polite">
+      <div class="state" id="state">
+        <span class="spinner"></span>
+        <span>loading servers</span>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const list = document.getElementById('serverList');
+    const refreshButton = document.getElementById('refreshButton');
+    const sortOrder = document.getElementById('sortOrder');
+    let attached = false;
+    let visible = false;
+    let activePlaceID = null;
+    let activeJobID = null;
+    let serverPages = [];
+    let nextCursor = null;
+    let loadedCount = 0;
+    let pendingPage = null;
+    let pageTimer = null;
+    let requestTimer = null;
+    let cooldownTimer = null;
+    let retryAfterUntil = 0;
+    let generation = 0;
+    let requestSequence = 0;
+    let joinPending = false;
+
+    function postRequest(action, value = null) {
+      if (window.parent !== window) window.parent.postMessage({ type: 'serverRequest', action, value }, '*');
+    }
+
+    function canLoad() {
+      return attached && visible && activePlaceID !== null;
+    }
+
+    function updateRefreshButton() {
+      if (cooldownTimer) clearTimeout(cooldownTimer);
+      cooldownTimer = null;
+      refreshButton.disabled = pendingPage !== null || Date.now() < retryAfterUntil;
+      if (Date.now() < retryAfterUntil) cooldownTimer = setTimeout(updateRefreshButton, retryAfterUntil - Date.now());
+    }
+
+    function cancelRequests() {
+      ++generation;
+      if (pageTimer) clearTimeout(pageTimer);
+      if (requestTimer) clearTimeout(requestTimer);
+      pageTimer = null;
+      requestTimer = null;
+      pendingPage = null;
+      updateRefreshButton();
+    }
+
+    function scheduleRequest(cursor, reset, delay, silent = true) {
+      if (pageTimer) clearTimeout(pageTimer);
+      pageTimer = null;
+      if (!canLoad()) return;
+      pageTimer = setTimeout(() => {
+        pageTimer = null;
+        requestPage(cursor, reset, silent);
+      }, Math.max(delay, retryAfterUntil - Date.now()));
+    }
+
+    function requestPage(cursor = '', reset = false, silent = false) {
+      if (!canLoad() || pendingPage) return;
+      if (Date.now() < retryAfterUntil) {
+        document.getElementById('summaryText').textContent = 'rate limited, waiting to retry';
+        scheduleRequest(cursor, reset, retryAfterUntil - Date.now(), silent);
+        return;
+      }
+      if (reset && (!silent || !serverPages.length)) {
+        list.innerHTML = '<div class="state" id="state"><span class="spinner"></span><span>loading servers</span></div>';
+        loadedCount = 0;
+        serverPages = [];
+        nextCursor = null;
+      }
+      const requestId = Date.now() + ':' + generation + ':' + (++requestSequence);
+      pendingPage = { requestId, cursor, reset };
+      document.getElementById('summaryText').textContent = loadedCount ? loadedCount + ' servers loaded, updating' : 'loading servers';
+      updateRefreshButton();
+      requestTimer = setTimeout(() => {
+        window.receiveServerPage({ requestId, error: 'The server request timed out. Try again.' });
+      }, 20000);
+      postRequest('getServerPage', { placeId: activePlaceID, cursor, sortOrder: sortOrder.value, requestId });
+    }
+
+    function refreshServers() {
+      if (!canLoad()) { postRequest('checkPlace'); return; }
+      if (pendingPage) return;
+      if (Date.now() < retryAfterUntil) {
+        document.getElementById('summaryText').textContent = 'rate limited, try again shortly';
+        return;
+      }
+      cancelRequests();
+      requestPage('', true);
+    }
+
+    function showError(message) {
+      list.innerHTML = `<div class="state error"><span>${escapeHTML(message)}</span><button onclick="refreshServers()">try again</button></div>`;
+    }
+
+    function escapeHTML(value) {
+      return String(value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+    }
+
+    function makeServerRow(server) {
+      const id = String(server.id || '');
+      const playing = Number(server.playing) || 0;
+      const maximum = Number(server.maxPlayers) || 0;
+      const full = maximum > 0 && playing >= maximum;
+      const current = id.toLowerCase() === String(activeJobID || '').toLowerCase();
+      const placeId = activePlaceID;
+      const ping = server.ping === null || server.ping === undefined ? NaN : Number(server.ping);
+      const disabled = full || current || joinPending;
+      const row = document.createElement('article');
+      row.className = `server${full ? ' full' : ''}${current ? ' current' : ''}${joinPending ? ' busy' : ''}`;
+      row.title = current ? 'current server' : full ? 'server is full' : 'click to join';
+      row.setAttribute('role', 'button');
+      row.setAttribute('aria-disabled', String(disabled));
+      row.tabIndex = disabled ? -1 : 0;
+      row.innerHTML = `
+        <div class="players">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="9" cy="8" r="3"/>
+            <path d="M3.5 19v-1.2A4.8 4.8 0 0 1 8.3 13h1.4a4.8 4.8 0 0 1 4.8 4.8V19z"/>
+            <path d="M16 5.5a3 3 0 0 1 0 5.8M17 14h.2a4 4 0 0 1 4 4v1"/>
+          </svg>
+          <span class="player-count">${playing}</span>
+          <span class="player-max">/ ${maximum}</span>
+        </div>
+        <div class="ping" title="Ping reported by Roblox, not measured from this device">${Number.isFinite(ping) && ping >= 0 ? `${Math.round(ping)} ms` : 'n/a'}</div>
+        <div class="job-id" title="${escapeHTML(id)}">${escapeHTML(id)}</div>
+      `;
+      if (!full && !current) {
+        const join = () => {
+          if (joinPending) return;
+          joinPending = true;
+          renderServers();
+          document.getElementById('summaryText').textContent = 'sending join request';
+          postRequest('joinServer', { placeId, jobId: id });
+        };
+        row.addEventListener('click', join);
+        row.addEventListener('keydown', event => {
+          if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); join(); }
+        });
+      }
+      return row;
+    }
+
+    function renderServers() {
+      const serversById = new Map();
+      serverPages.forEach(page => (page.servers || []).forEach(server => {
+        const id = String(server.id || '');
+        if (id) serversById.set(id.toLowerCase(), server);
+      }));
+      const direction = sortOrder.value === 'desc' ? -1 : 1;
+      const servers = Array.from(serversById.values()).sort((a, b) => {
+        const diff = (Number(a.playing) || 0) - (Number(b.playing) || 0);
+        return diff * direction || String(a.id).localeCompare(String(b.id));
+      });
+      const scrollTop = list.scrollTop;
+      list.innerHTML = '';
+      if (!servers.length) {
+        list.innerHTML = '<div class="state"><span>no public servers found</span></div>';
+        loadedCount = 0;
+        return;
+      }
+      const fragment = document.createDocumentFragment();
+      servers.forEach(server => fragment.appendChild(makeServerRow(server)));
+      list.appendChild(fragment);
+      loadedCount = servers.length;
+      list.scrollTop = scrollTop;
+    }
+
+    sortOrder.addEventListener('change', () => {
+      cancelRequests();
+      serverPages = [];
+      nextCursor = null;
+      loadedCount = 0;
+      if (canLoad()) requestPage('', true);
+    });
+
+    window.receiveServerPage = payload => {
+      if (!pendingPage || payload.requestId !== pendingPage.requestId) return;
+      const request = pendingPage;
+      if (requestTimer) clearTimeout(requestTimer);
+      requestTimer = null;
+      pendingPage = null;
+      updateRefreshButton();
+      if (payload.notAttached) {
+        window.onServerContext({ attached: false, visible, placeId: null, jobId: null });
+        return;
+      }
+      if (payload.placeChanged || payload.noPlace) {
+        serverPages = [];
+        nextCursor = null;
+        loadedCount = 0;
+        window.onServerContext({ attached, visible, placeId: payload.noPlace ? null : payload.placeId, jobId: null });
+        if (canLoad() && !pendingPage) requestPage('', true);
+        postRequest('checkPlace');
+        return;
+      }
+      if (payload.error) {
+        let delay = 30000;
+        if (Number(payload.statusCode) === 429) {
+          delay = Math.max(1000, Number(payload.retryAfter) * 1000 || 30000);
+          retryAfterUntil = Date.now() + delay;
+        }
+        if (!loadedCount) showError(payload.error);
+        document.getElementById('summaryText').textContent = String(payload.error);
+        updateRefreshButton();
+        scheduleRequest(request.cursor, request.reset, delay);
+        return;
+      }
+      retryAfterUntil = 0;
+      const servers = Array.isArray(payload.servers) ? payload.servers : [];
+      const newCursor = typeof payload.nextCursor === 'string' && payload.nextCursor.length ? payload.nextCursor : null;
+      const page = { requestCursor: request.cursor, servers };
+      if (!request.cursor) {
+        serverPages = [page];
+      } else {
+        const idx = serverPages.findIndex(p => p.requestCursor === request.cursor);
+        if (idx >= 0) serverPages[idx] = page;
+        else serverPages.push(page);
+      }
+      nextCursor = newCursor && !serverPages.some(p => p.requestCursor === newCursor) ? newCursor : null;
+      renderServers();
+      document.getElementById('summaryText').textContent = loadedCount
+        ? `${loadedCount} server${loadedCount === 1 ? '' : 's'} loaded`
+        : 'no public servers found';
+      updateRefreshButton();
+      scheduleRequest(nextCursor || '', nextCursor === null, nextCursor ? 2000 : 30000);
+    };
+
+    window.onServerContext = context => {
+      const place = String(context.placeId || '0');
+      const nextPlace = /^\d+$/.test(place) && !/^0+$/.test(place) ? place : null;
+      const nextJob = context.jobId ? String(context.jobId) : null;
+      const changed = attached !== (context.attached === true) || activePlaceID !== nextPlace || activeJobID !== nextJob;
+      const wasVisible = visible;
+      if (changed || (visible && context.visible !== true)) cancelRequests();
+      if (activePlaceID !== nextPlace || context.attached !== true) {
+        serverPages = [];
+        nextCursor = null;
+        loadedCount = 0;
+      }
+      attached = context.attached === true;
+      visible = context.visible === true;
+      activePlaceID = nextPlace;
+      activeJobID = nextJob;
+      if (!attached || !activePlaceID) {
+        list.innerHTML = `<div class="state"><span>${attached ? 'join a roblox game first' : 'attach to roblox first'}</span></div>`;
+        document.getElementById('placeLabel').textContent = attached ? 'no active game' : '';
+        document.getElementById('summaryText').textContent = attached ? 'no servers to show' : 'not attached';
+        return;
+      }
+      document.getElementById('placeLabel').textContent = `place ${activePlaceID}`;
+      if (changed && serverPages.length) renderServers();
+      if (canLoad() && (changed || !wasVisible)) {
+        if (!serverPages.length) requestPage('', true);
+        else if (nextCursor) requestPage(nextCursor, false, true);
+        else scheduleRequest('', true, 30000);
+      }
+    };
+
+    window.addEventListener('message', event => {
+      if (event.source !== window.parent) return;
+      const message = event.data || {};
+      if (message.type === 'theme-vars' && message.vars) {
+        Object.entries(message.vars).forEach(([key, value]) => {
+          if (key.startsWith('--') && typeof value === 'string') document.documentElement.style.setProperty(key, value);
+        });
+        if (typeof message.colorScheme === 'string') document.documentElement.style.colorScheme = message.colorScheme;
+        return;
+      }
+      if (message.type === 'serverContext') window.onServerContext(message);
+      if (message.type === 'serverPage') window.receiveServerPage(message.payload || {});
+      if (message.type === 'serverBusy') {
+        joinPending = message.busy === true;
+        if (serverPages.length) renderServers();
+        if (joinPending) document.getElementById('summaryText').textContent = 'sending join request';
+        else if (!pendingPage && loadedCount) document.getElementById('summaryText').textContent = loadedCount + ' servers loaded';
+      }
+    });
+
+    list.innerHTML = '<div class="state"><span>waiting for game information</span></div>';
+    document.getElementById('summaryText').textContent = 'waiting for game information';
+    if (window.parent !== window) window.parent.postMessage({ type: 'serverExplorerReady' }, '*');
+    else list.innerHTML = '<div class="state"><span>open the server explorer in Game Information</span></div>';
+  </script>
+</body>
+</html>
