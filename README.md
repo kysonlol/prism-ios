@@ -53,6 +53,12 @@ however, the launcher required developer certs with get-task-allow, which only s
 
 not sure
 
+# Future of Prism iOS
+
+If you couldnt tell, its over
+
+However, i am working on something bigger in the meantime. Unrelated to Prism
+
 # Credits
 
 [nyxolz](https://github.com/nyxolz) - for just being nyxolz
