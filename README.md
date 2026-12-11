@@ -6,6 +6,16 @@ i decided to make this open sourced because no one really uses it and maintainin
 
 This wont be maintained
 
+# Key system
+
+This still has a key system intact that I couldnt be bothered to remove myself
+
+If you still want me to make some money, you can keep it on.
+
+You can also just, remove it, or use this key thats gonna expire in 2029. 
+
+`prismios`
+
 # Features
 
 - **Aimbot & ESP:** Drawing via metal. Highlight (fake) chams, generic external esp things, generic external aimbot things like wallcheck, triggerbot and more. Nothing special
@@ -26,6 +36,8 @@ then, run the dumper inside `/dumper/`
 then change the offsets.h inside `/offsets/` to that
 
 then, build again. once builded, you get a .dylib and a .bundle. you can use the patch.py and point it to Roblox binary inside Roblox.ipa/Payload/Roblox.app/Roblox (so just rewrite the path). it automatically does it for you
+
+**i highly advise using patch.py rather than just injecting the dylib yourself. you also have to write specific keys in info.plist. just use the script, unless u want to do everything manually**
 
 then thats your new patched ipa. export it and install it however u want
 
